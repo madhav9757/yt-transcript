@@ -17,18 +17,17 @@ export async function runWhisperStreaming(wavPath, onPartial) {
       "-otxt",
       "-of", base,
       "-t", "6",
-      "--no-timestamps",
-      "--no-context",
-      "--greedy"
+      "--no-timestamps"
     ]
   );
 
   const txtFile = `${base}.txt`;
   if (fs.existsSync(txtFile)) {
     const txt = fs.readFileSync(txtFile, "utf8");
+    console.log(`[Transcription] ${path.basename(txtFile)}:`, txt.trim());
     onPartial(txt.trim());
     // Cleanup the text file immediately
-    fs.unlinkSync(txtFile);
+    // fs.unlinkSync(txtFile);
   }
 }
 

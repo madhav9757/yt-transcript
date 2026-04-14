@@ -16,8 +16,10 @@ app.use(express.json());
 const PORT = 3000;
 const ROOT = process.cwd();
 const TEMP_DIR = path.join(ROOT, "temp");
+const OUTPUT_DIR = path.join(ROOT, "output");
 
 if (!fs.existsSync(TEMP_DIR)) fs.mkdirSync(TEMP_DIR);
+if (!fs.existsSync(OUTPUT_DIR)) fs.mkdirSync(OUTPUT_DIR);
 
 registerCleanup(TEMP_DIR);
 
@@ -32,12 +34,19 @@ app.post("/transcript/stream", async (req, res) => {
 
   try {
     const chunks = await chunkAudio(url, id, TEMP_DIR);
+    let fullTranscript = "";
 
     for (const chunk of chunks) {
       await runWhisperStreaming(chunk, (text) => {
+        if (text) fullTranscript += text + " ";
         res.write(`data: ${JSON.stringify({ text })}\n\n`);
       });
     }
+
+    const safeName = url.includes("v=") ? url.split("v=")[1].split("&")[0] : id;
+    const outputFilePath = path.join(OUTPUT_DIR, `${safeName}.txt`);
+    fs.writeFileSync(outputFilePath, fullTranscript.trim(), "utf8");
+    console.log(`[Info] Full transcript saved to ${outputFilePath}`);
 
     res.write(`event: done\ndata: done\n\n`);
     res.end();
@@ -45,6 +54,16 @@ app.post("/transcript/stream", async (req, res) => {
     console.error(err);
     res.write(`event: error\ndata: ${err.message}\n\n`);
     res.end();
+  } finally {
+    try {
+      const files = fs.readdirSync(TEMP_DIR).filter(f => f.startsWith(id));
+      for (const f of files) {
+        fs.unlinkSync(path.join(TEMP_DIR, f));
+      }
+      console.log(`[Info] Cleaned up temporary files for ${id}`);
+    } catch (cleanErr) {
+      console.error(`[Warning] Failed to clean up temp files for ${id}:`, cleanErr.message);
+    }
   }
 });
 
