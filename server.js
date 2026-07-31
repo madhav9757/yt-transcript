@@ -28,6 +28,11 @@ app.post("/transcript/stream", async (req, res) => {
   if (!url) return res.status(400).json({ error: "URL required" });
 
   const id = crypto.randomUUID();
+  console.log(`\n===========================================`);
+  console.log(`🚀 New request: ${url}`);
+  console.log(`🆔 Job ID: ${id}`);
+  console.log(`===========================================`);
+  
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
@@ -46,12 +51,12 @@ app.post("/transcript/stream", async (req, res) => {
     const safeName = url.includes("v=") ? url.split("v=")[1].split("&")[0] : id;
     const outputFilePath = path.join(OUTPUT_DIR, `${safeName}.txt`);
     fs.writeFileSync(outputFilePath, fullTranscript.trim(), "utf8");
-    console.log(`[Info] Full transcript saved to ${outputFilePath}`);
+    console.log(`🎉 Full transcript saved to: ${outputFilePath}`);
 
     res.write(`event: done\ndata: done\n\n`);
     res.end();
   } catch (err) {
-    console.error(err);
+    console.error(`❌ [Error] Transcription process failed: ${err.message}`);
     res.write(`event: error\ndata: ${err.message}\n\n`);
     res.end();
   } finally {
@@ -60,9 +65,9 @@ app.post("/transcript/stream", async (req, res) => {
       for (const f of files) {
         fs.unlinkSync(path.join(TEMP_DIR, f));
       }
-      console.log(`[Info] Cleaned up temporary files for ${id}`);
+      console.log(`🧹 Cleaned up temporary files for ${id}\n`);
     } catch (cleanErr) {
-      console.error(`[Warning] Failed to clean up temp files for ${id}:`, cleanErr.message);
+      console.error(`⚠️ Failed to clean up temp files for ${id}:`, cleanErr.message);
     }
   }
 });

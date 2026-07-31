@@ -9,25 +9,32 @@ const MODEL = path.join(ROOT, "Whisper/Release/ggml-tiny.en.bin");
 export async function runWhisperStreaming(wavPath, onPartial) {
   const base = wavPath.replace(".wav", "");
 
-  await execStream(
-    WHISPER_EXE,
-    [
-      "-m", MODEL,
-      "-f", wavPath,
-      "-otxt",
-      "-of", base,
-      "-t", "6",
-      "--no-timestamps"
-    ]
-  );
+  console.log(`🎙️ Transcribing chunk: ${path.basename(wavPath)}...`);
 
-  const txtFile = `${base}.txt`;
-  if (fs.existsSync(txtFile)) {
-    const txt = fs.readFileSync(txtFile, "utf8");
-    console.log(`[Transcription] ${path.basename(txtFile)}:`, txt.trim());
-    onPartial(txt.trim());
-    // Cleanup the text file immediately
-    // fs.unlinkSync(txtFile);
+  try {
+    await execStream(
+      WHISPER_EXE,
+      [
+        "-m", MODEL,
+        "-f", wavPath,
+        "-otxt",
+        "-of", base,
+        "-t", "6",
+        "--no-timestamps"
+      ],
+      { silent: true }
+    );
+
+    const txtFile = `${base}.txt`;
+    if (fs.existsSync(txtFile)) {
+      const txt = fs.readFileSync(txtFile, "utf8");
+      const displayTxt = txt.length > 80 ? txt.substring(0, 77).replace(/\n/g, ' ') + "..." : txt.replace(/\n/g, ' ');
+      if (displayTxt.trim()) console.log(`   📝 "${displayTxt.trim()}"`);
+      onPartial(txt.trim());
+      // fs.unlinkSync(txtFile); // Optional cleanup
+    }
+  } catch (err) {
+    console.log(`   ⚠️ Skipped or failed to transcribe ${path.basename(wavPath)}`);
   }
 }
 
